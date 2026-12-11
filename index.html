@@ -52,6 +52,15 @@ input[type=range]{width:100%;accent-color:#16c44e;height:28px}
 .pad svg{width:74px;height:74px;overflow:visible;filter:drop-shadow(0 0 5px var(--bug)) drop-shadow(0 0 12px var(--bug));transition:transform .08s}
 .pad span{font-size:11px;font-weight:900;letter-spacing:1px;margin-top:2px}
 .pad .legs{transform-origin:50px 56px}
+.drums{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.pad.drum svg{width:84px;height:84px}
+.pad.drum.hit svg,.pad.drum:active svg{transform:scale(0.92) translateY(3px);filter:drop-shadow(0 0 12px var(--bug)) drop-shadow(0 0 30px var(--bug))}
+.pad.drum .head{transform-origin:50px 38px}
+.pad.drum.hit .head{animation:thump .18s}
+@keyframes thump{40%{transform:scale(0.9,0.7)}}
+.band{height:14px;margin:4px 0 14px;border-radius:4px;opacity:.9;
+  background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='40' height='14'><path d='M0 14 L10 2 L20 14Z' fill='%2316c44e'/><path d='M20 14 L30 2 L40 14Z' fill='%23ff4fa3'/><path d='M10 2 L20 14 L30 2' stroke='%23123a1f' stroke-width='2' fill='none'/><circle cx='20' cy='4' r='2' fill='%23ffd23d'/><circle cx='0' cy='4' r='2' fill='%23ffd23d'/><circle cx='40' cy='4' r='2' fill='%23ffd23d'/></svg>") repeat-x;}
+.panel.tribal{border-image:none;background:linear-gradient(180deg,rgba(255,246,222,.8),rgba(255,255,255,.72))}
 .pad:active svg,.pad.hit svg{transform:scale(1.14) rotate(-4deg);filter:drop-shadow(0 0 10px var(--bug)) drop-shadow(0 0 26px var(--bug)) brightness(1.15)}
 .pad.hit .legs,.pad:active .legs{animation:scuttle .12s 3}
 @keyframes scuttle{50%{transform:scaleX(1.12) rotate(6deg)}}
@@ -105,7 +114,8 @@ input[type=text]:focus{outline:none;border-color:var(--neon);box-shadow:0 0 10px
 <div id="flash"></div>
 <div class="wrap">
 <h1>JUNGLE PEDAL</h1>
-<div class="sub">Breaks, congas, bongos, subs, and rave beeps. All synthesized.</div>
+<div class="sub">Breaks, congas, bongos, djembes, subs, and rave beeps. All synthesized.</div>
+<div class="band"></div>
 
 <div class="panel">
   <div class="row">
@@ -116,6 +126,8 @@ input[type=text]:focus{outline:none;border-color:var(--neon);box-shadow:0 0 10px
     <button id="roll" class="hold">ROLL</button>
     <button id="chop" class="tog">CHOP</button>
     <button id="snap" class="tog on">SNAP</button>
+    <button id="vary" class="tog">VARY</button>
+    <button id="circle" class="tog">CIRCLE</button>
   </div>
 </div>
 
@@ -156,6 +168,12 @@ input[type=text]:focus{outline:none;border-color:var(--neon);box-shadow:0 0 10px
   <div class="pads" id="pads"></div>
 </div>
 
+<div class="panel tribal">
+  <div class="label">Drum circle</div>
+  <div class="band"></div>
+  <div class="drums" id="drums"></div>
+</div>
+
 <div class="panel">
   <div class="label">Mix and effects</div>
   <div class="knobs">
@@ -172,9 +190,10 @@ input[type=text]:focus{outline:none;border-color:var(--neon);box-shadow:0 0 10px
 
 </div>
 <script>
-const VOICES = ['kick','snare','hat','ride','congaHi','congaLo','bongoHi','bongoLo','rim'];
-const NAMES = {kick:'kick',snare:'snare',hat:'hat',ride:'ride',congaHi:'conga hi',congaLo:'conga lo',bongoHi:'bongo hi',bongoLo:'bongo lo',rim:'rim'};
+const VOICES = ['kick','snare','hat','ride','congaHi','congaLo','bongoHi','bongoLo','rim','djB','djT','djS','talk','shaker','agogo','agogoLo','log','tomHi','tomLo','surdo','clave'];
+const NAMES = {kick:'kick',snare:'snare',hat:'hat',ride:'ride',congaHi:'conga hi',congaLo:'conga lo',bongoHi:'bongo hi',bongoLo:'bongo lo',rim:'rim',djB:'djembe lo',djT:'djembe tone',djS:'djembe slap',talk:'talk drum',shaker:'shaker',agogo:'bell hi',agogoLo:'bell lo',log:'log drum',tomHi:'tom hi',tomLo:'tom lo',surdo:'surdo',clave:'clave'};
 
+function G(){ return Array.prototype.join.call(arguments,'').padEnd(32,'.').slice(0,32); }
 const BREAKS = [
  {name:'Brother Roll', p:{
   kick:  'X.x.......xx....X.x.......x.....',
@@ -214,6 +233,52 @@ const BREAKS = [
   congaHi:'..x.......x.......x.......x.....',
   bongoHi:'......x.......x.......x.....x.x.',
   rim:   '.......o.......o.......o.....o..'}}
+
+ ,{name:'Drum Circle', p:{
+  kick:  G('X.....x.','..x.....','X.....x.','........'),
+  snare: G('....X...','....X..o','....X...','.o..X.oo'),
+  djB:   G('X..x....','X..x..x.','X..x....','X..x..x.'),
+  djT:   G('..x.x...','..x.x.x.','..x.x...','x.x.x.xx'),
+  djS:   G('......X.','....X...','......X.','..X...XX'),
+  shaker:G('xoxoxoxo','xoxoxoxo','xoxoxoxo','xoxoxoxo'),
+  agogo: G('x..x..x.','..x.x...','x..x..x.','..x.x...')}},
+ {name:'Djembe Fire', p:{
+  kick:  G('X.......','..x.....','X.......','..x..x..'),
+  snare: G('....X...','....X...','....X...','....X.o.'),
+  djB:   G('X...X...','X...X.x.','X...X...','X...X.x.'),
+  djT:   G('.x.x..x.','x.x...x.','.x.x..x.','x.x.x...'),
+  djS:   G('..X..X..','.X...X.X','..X..X..','XX.X.XXX'),
+  shaker:G('x.x.x.x.','x.x.x.x.','x.x.x.x.','x.x.x.x.')}},
+ {name:'Talking Wood', p:{
+  kick:  G('X.......','x.x.....','X.......','x.....x.'),
+  snare: G('....X...','....X...','....X...','....X.o.'),
+  talk:  G('x...x.x.','....x...','x...x.x.','..x.x.x.'),
+  log:   G('..x...x.','x.....x.','..x...x.','x.x...xx'),
+  clave: G('x..x..x.','..x.x...','x..x..x.','..x.x...'),
+  shaker:G('.o.o.o.o','.o.o.o.o','.o.o.o.o','.o.o.o.o')}},
+ {name:'Night Ritual', p:{
+  surdo: G('X.......','........','X.......','....X...'),
+  kick:  G('X.......','......x.','X.......','........'),
+  snare: G('........','X.......','........','X.....o.'),
+  tomLo: G('....x...','x.....x.','....x...','x.x.x.x.'),
+  tomHi: G('..x...x.','..x.x...','..x...x.','xx.xx.xx'),
+  shaker:G('xoxoxoxo','xoxoxoxo','xoxoxoxo','xoxoxoxo'),
+  agogoLo:G('x.......','....x...','x.......','....x...')}},
+ {name:'Agogo Run', p:{
+  kick:  G('X.x.....','..xx....','X.x.....','..x.....'),
+  snare: G('....X..o','.x..X..o','....X..o','.x..X.oo'),
+  agogo: G('x.x..x.x','.x.x..x.','x.x..x.x','.x.x..x.'),
+  agogoLo:G('.x..x...','x...x..x','.x..x...','x...x..x'),
+  congaHi:G('...x..x.','.x....x.','...x..x.','.x.x.xx.'),
+  congaLo:G('x.....x.','..x.....','x.....x.','..x...x.')}},
+ {name:'Thunder Toms', p:{
+  kick:  G('X..x..x.','X..x....','X..x..x.','X.......'),
+  snare: G('....X...','....X...','....X...','....X...'),
+  surdo: G('X.......','X.......','X.......','X...X...'),
+  tomHi: G('..x...x.','..x.x...','..x...x.','xxxx....'),
+  tomLo: G('x...x...','x.....x.','x...x...','....xxxx'),
+  djS:   G('......X.','.......X','......X.','.X.X.X.X'),
+  ride:  G('x.x.x.x.','x.x.x.x.','x.x.x.x.','x.x.x.x.')}}
 ];
 
 const BASSES = [
@@ -231,9 +296,9 @@ const APP = "jungle-pedal", SCHEMA = 2;
 function sget(k,d){ try{ const v=localStorage.getItem(APP+"-"+k); return v?JSON.parse(v):d; }catch(e){ return d; } }
 function sset(k,v){ try{ localStorage.setItem(APP+"-"+k,JSON.stringify(v)); }catch(e){} }
 
-let st = Object.assign({brk:0,bass:0,bpm:170,key:5,chop:false,reese:false,snap:true,room:""}, sget("cfg",{}));
+let st = Object.assign({brk:0,bass:0,bpm:170,key:5,chop:false,reese:false,snap:true,vary:true,circle:false,room:""}, sget("cfg",{}));
 st.rolling = false;
-function saveCfg(){ sset("cfg",{brk:st.brk,bass:st.bass,bpm:st.bpm,key:st.key,chop:st.chop,reese:st.reese,snap:st.snap,room:st.room}); }
+function saveCfg(){ sset("cfg",{brk:st.brk,bass:st.bass,bpm:st.bpm,key:st.key,chop:st.chop,reese:st.reese,snap:st.snap,vary:st.vary,circle:st.circle,room:st.room}); }
 
 let ctx, master, drumBus, percBus, bassBus, fxBus, filt, dly, dlyGain, shaper, noiseBuf;
 let sliceMap = [0,1,2,3,4,5,6,7];
@@ -316,8 +381,60 @@ const DRUM = {
   congaLo(t,v){ tone(t,'sine',210,185,0.32,0.65*v,percBus,0.06); noise(t,0.02,'bandpass',1800,2,0.2*v,percBus); },
   bongoHi(t,v){ tone(t,'sine',560,500,0.11,0.5*v,percBus,0.03); noise(t,0.015,'bandpass',4200,3,0.22*v,percBus); },
   bongoLo(t,v){ tone(t,'sine',400,360,0.15,0.5*v,percBus,0.04); noise(t,0.015,'bandpass',3200,3,0.2*v,percBus); },
-  rim(t,v){ tone(t,'triangle',1700,null,0.03,0.35*v,percBus); noise(t,0.03,'bandpass',3000,4,0.3*v,percBus); }
+  rim(t,v){ tone(t,'triangle',1700,null,0.03,0.35*v,percBus); noise(t,0.03,'bandpass',3000,4,0.3*v,percBus); },
+  djB(t,v){ vis('kick',t,v*0.8); tone(t,'sine',110,58,0.4,0.9*v,percBus,0.08); noise(t,0.05,'lowpass',400,1,0.35*v,percBus); },
+  djT(t,v){ tone(t,'sine',320,270,0.2,0.55*v,percBus,0.04); tone(t,'triangle',640,520,0.06,0.15*v,percBus); noise(t,0.03,'bandpass',1300,2,0.25*v,percBus); },
+  djS(t,v){ noise(t,0.09,'bandpass',2600,1.4,0.8*v,percBus,0.07); tone(t,'triangle',460,380,0.05,0.25*v,percBus); },
+  talk(t,v){
+    const o=ctx.createOscillator(), g=ctx.createGain(); o.type='sine';
+    const f=170+Math.random()*30; o.frequency.setValueAtTime(f,t); o.frequency.exponentialRampToValueAtTime(f*1.5,t+0.06); o.frequency.exponentialRampToValueAtTime(f*0.85,t+0.32);
+    g.gain.setValueAtTime(0.7*v,t); g.gain.exponentialRampToValueAtTime(0.001,t+0.38);
+    o.connect(g); g.connect(percBus); o.start(t); o.stop(t+0.4);
+    noise(t,0.02,'bandpass',1800,2,0.2*v,percBus);
+  },
+  shaker(t,v){
+    const s=ctx.createBufferSource(); s.buffer=noiseBuf; const f=ctx.createBiquadFilter(); f.type='highpass'; f.frequency.value=5500;
+    const g=ctx.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(0.22*v,t+0.012); g.gain.exponentialRampToValueAtTime(0.001,t+0.08);
+    s.connect(f); f.connect(g); g.connect(percBus); s.start(t,Math.random()*1.5); s.stop(t+0.1);
+  },
+  agogo(t,v){ tone(t,'sine',1250,null,0.28,0.22*v,percBus); tone(t,'sine',3450,null,0.12,0.08*v,percBus); },
+  agogoLo(t,v){ tone(t,'sine',880,null,0.3,0.22*v,percBus); tone(t,'sine',2430,null,0.12,0.08*v,percBus); },
+  log(t,v){ tone(t,'sine',150,140,0.45,0.6*v,percBus,0.1); tone(t,'triangle',300,290,0.12,0.25*v,percBus); },
+  tomHi(t,v){ tone(t,'sine',190,130,0.3,0.7*v,percBus,0.12); noise(t,0.04,'bandpass',900,1,0.25*v,percBus); },
+  tomLo(t,v){ tone(t,'sine',125,82,0.42,0.8*v,percBus,0.15); noise(t,0.05,'bandpass',600,1,0.25*v,percBus); },
+  surdo(t,v){ vis('kick',t,v); tone(t,'sine',78,48,0.7,1.0*v,percBus,0.2); noise(t,0.06,'lowpass',300,1,0.4*v,percBus); },
+  clave(t,v){ tone(t,'sine',2500,null,0.05,0.35*v,percBus); }
 };
+
+/* ---------- drum circle layer and variation engine ---------- */
+const CIRCLE = {
+  shaker: G('x..x..x..x..x..x','..x..x..x..x..x.'),
+  agogo:  G('x..x..x...x..x..','x..x..x...x..x..'),
+  djB:    G('X.........x.....','X.........x...x.'),
+  talk:   G('................','............x.x.'),
+  djS:    G('......X.........','..X.........X..X')
+};
+const FILLS = [
+  {tomHi:'x.x.x.x.', tomLo:'.x.x.x.x'},
+  {djS:'X.XX.XXX', djB:'X.......'},
+  {talk:'x..x..x.', log:'.x..x.xx'},
+  {surdo:'X...X...', tomHi:'..xx..xx', tomLo:'xx..xx..'},
+  {djT:'xxxx', djS:'....XXXX'}
+];
+let VAR = {cycle:0, drop:{}, add:{}, fill:null};
+function revary(cycle){
+  VAR = {cycle:cycle, drop:{}, add:{}, fill:null};
+  const brk = BREAKS[st.brk].p;
+  const keep = {kick:1,snare:1,surdo:1};
+  for(const k in brk){
+    if(keep[k]) continue;
+    VAR.drop[k] = Array.from({length:32},(_,i)=> brk[k][i]!=='.' && Math.random()<0.12);
+    VAR.add[k]  = Array.from({length:32},(_,i)=> brk[k][i]==='.' && Math.random()<0.07);
+  }
+  if(cycle%4===3 || Math.random()<0.15) VAR.fill = FILLS[Math.floor(Math.random()*FILLS.length)];
+}
+function humanize(at,amt){ return at + (Math.random()-0.5)*amt; }
+
 function lvl(ch){ return ch==='X'?1.15:ch==='x'?0.85:ch==='o'?0.32:0; }
 function noteHz(deg,key){ return 440*Math.pow(2,((key==null?st.key:key)+SCALE[deg%8]-9-24)/12); }
 
@@ -349,12 +466,29 @@ function startBass(id,t,deg,key,reese,level){
 function playRigStep(id, rig, s, at, level, mine){
   const brk = (BREAKS[rig.brk]||BREAKS[0]).p;
   const src = mine && st.chop ? sliceMap[Math.floor(s/4)]*4+(s%4) : s;
+  const vary = mine && st.vary;
+  const inFill = vary && VAR.fill && s>=24;
   if(mine && st.rolling){
     const v = 0.35+(s%16)/16*0.8, half = barMs(st.bpm)/32000;
     DRUM.snare(at,v); DRUM.snare(at+half,v*0.9);
     if(brk.kick && lvl(brk.kick[src])) DRUM.kick(at,lvl(brk.kick[src]));
   } else {
-    for(const k in brk){ const v=lvl(brk[k][src]); if(v) DRUM[k](at,v*level); }
+    for(const k in brk){
+      let v=lvl(brk[k][src]);
+      if(vary){
+        if(inFill && k!=='kick' && k!=='snare') v=0;
+        else if(VAR.drop[k] && VAR.drop[k][src]) v=0;
+        else if(VAR.add[k] && VAR.add[k][src]) v=0.32;
+        if(v) v*=0.85+Math.random()*0.3;
+      }
+      if(v) DRUM[k](vary&&k!=='kick'&&k!=='snare'?humanize(at,0.008):at, v*level);
+    }
+    if(inFill){
+      for(const k in VAR.fill){ const p=VAR.fill[k]; const ch=p[(s-24)%p.length]; const v=lvl(ch); if(v) DRUM[k](humanize(at,0.006),v*level*(0.9+Math.random()*0.2)); }
+    }
+    if(rig.circle){
+      for(const k in CIRCLE){ const v=lvl(CIRCLE[k][s]); if(v) DRUM[k](humanize(at,0.012), v*level*0.8*(0.8+Math.random()*0.4)); }
+    }
   }
   const bc = (BASSES[rig.bass]||BASSES[0]).s[s];
   if(bc==='.') stopBass(id,at);
@@ -374,6 +508,7 @@ function scheduler(){
       if(t<cursor||t>=horizon||t<T.epoch) continue;
       const s=half*16+k;
       if(s===0 && st.chop) reslice();
+      if(s===0 && st.vary) revary(Math.floor(b/2));
       const at=Math.max(ctx.currentTime, toAudio(t + (k%2 ? step*val('swing')/100*0.33 : 0)));
       playRigStep('me', myRig(), s, at, 1, true);
       Object.keys(ROOM.rigs).forEach(id=>{
@@ -472,7 +607,7 @@ function receive(text){
   if(m.type==="snapshot"&&m.state&&m.state.rigs){ Object.keys(m.state.rigs).forEach(id=>{ if(id!==ROOM.short) ROOM.rigs[id]=m.state.rigs[id]; }); renderRigs(); return; }
   if(m.type==="request"){ const all=Object.assign({},ROOM.rigs); all[ROOM.short]=myRig(); sendMsg("snapshot",{state:{rigs:all}}); return; }
 }
-function myRig(){ return {brk:st.brk,bass:st.bass,key:st.key,reese:st.reese,on:true,ts:Date.now()}; }
+function myRig(){ return {brk:st.brk,bass:st.bass,key:st.key,reese:st.reese,circle:st.circle,on:true,ts:Date.now()}; }
 function publishRig(nowFlag){
   saveCfg();
   if(!roomLive()) return;
@@ -550,6 +685,12 @@ const FX = {
     const o=tone(t,'sine',90,40,1.6,0.9,fxBus,0.4); tone(t,'triangle',700,80,0.03,0.3,fxBus);
   },
   'LASER'(t){ tone(t,'square',2400,90,0.35,0.12,fxBus,0.3); tone(t+0.12,'square',2000,90,0.3,0.08,fxBus,0.25); },
+  'DJEMBE'(t){ DRUM.djB(t,1.1); DRUM.djS(t+0.09,0.9); DRUM.djS(t+0.14,0.7); DRUM.djT(t+0.22,0.8); },
+  'TALK'(t){ DRUM.talk(t,1); DRUM.talk(t+0.16,0.8); DRUM.talk(t+0.26,1); },
+  'LOG'(t){ [0,0.08,0.16,0.28].forEach((d,i)=>tone(t+d,'sine',[150,190,170,130][i],null,0.4,0.55,percBus)); },
+  'AGOGO'(t){ DRUM.agogo(t,1); DRUM.agogoLo(t+0.11,1); DRUM.agogo(t+0.22,0.9); DRUM.agogo(t+0.3,0.7); },
+  'SHAKE'(t){ for(let i=0;i<10;i++) DRUM.shaker(t+i*0.045,i%2?0.6:1.2); },
+  'THUNDER'(t){ DRUM.surdo(t,1.2); for(let i=0;i<8;i++) DRUM[i<4?'tomHi':'tomLo'](t+0.1+i*0.06,0.6+i*0.05); },
   'REWIND'(t,remote){
     const o=ctx.createOscillator(); o.type='sawtooth'; o.frequency.setValueAtTime(800,t); o.frequency.exponentialRampToValueAtTime(40,t+0.9);
     const g=ctx.createGain(); g.gain.setValueAtTime(0.15,t); g.gain.exponentialRampToValueAtTime(0.001,t+1);
@@ -558,8 +699,21 @@ const FX = {
     if(!remote && !roomLive() && T.playing){ stopAllBass(); T={playing:true,tempo:st.bpm,epoch:now()+1000,barOffset:0,pending:null}; schedUntil=0; }
   }
 };
-const PADNAMES = Object.keys(FX);
+const PADNAMES = ['HOOVER','STAB','ORCH HIT','AIR HORN','SIREN','BOOM','LASER','REWIND','DJEMBE','TALK','LOG','AGOGO','SHAKE','THUNDER'];
 
+const DRUMCOL = ['#c98a3c','#2bff6a','#ff4fa3','#ffd23d','#00e5b0','#ff8a1f'];
+function drumSvg(c,i){
+  let lace='', tri='';
+  for(let k=0;k<8;k++){ const x=14+k*9; lace+='<path d="M'+x+' 52 L'+(x+4.5)+' 82 L'+(x+9)+' 52" stroke="#123a1f" stroke-width="2" fill="none"/>'; }
+  for(let k=0;k<6;k++){ const x=20+k*10; tri+='<path d="M'+x+' 86 L'+(x+5)+' 78 L'+(x+10)+' 86Z" fill="'+(k%2?c:'#ff4fa3')+'"/>'; }
+  return '<svg viewBox="0 0 100 100">'
+   +'<path d="M12 40 L20 88 Q50 98 80 88 L88 40Z" fill="#8a5a2b" stroke="#123a1f" stroke-width="3"/>'
+   +lace+tri
+   +'<ellipse cx="50" cy="40" rx="38" ry="13" fill="'+c+'" stroke="#123a1f" stroke-width="3"/>'
+   +'<ellipse class="head" cx="50" cy="38" rx="30" ry="9" fill="#fff3d6"/>'
+   +'<circle cx="50" cy="38" r="3" fill="'+c+'"/>'
+   +'</svg>';
+}
 const BUGCOL = ['#2bff6a','#b8ff2e','#00e5b0','#ff4fa3','#ffd23d','#22d3ee','#19c37d','#ff8a1f'];
 function bugSvg(c,i){
   const spots = i%2 ? '<circle cx="41" cy="50" r="4"/><circle cx="59" cy="50" r="4"/><circle cx="43" cy="68" r="3.5"/><circle cx="57" cy="68" r="3.5"/>'
@@ -642,9 +796,13 @@ function buildUI(){
   const bs=document.getElementById('basses');
   BASSES.forEach((b,i)=>{ const btn=el('button','bas'+(i===st.bass?' sel':''),b.name); btn.onclick=()=>{ st.bass=i; sel('.bas',i); if(ctx) stopBass('me',ctx.currentTime); publishRig(); }; bs.appendChild(btn); });
   const pw=document.getElementById('pads');
-  PADNAMES.forEach((n,i)=>{ const p=el('button','pad'); p.style.setProperty('--bug',BUGCOL[i]); p.innerHTML=bugSvg(BUGCOL[i],i)+'<span>'+n+'</span>';
+  const dw=document.getElementById('drums');
+  PADNAMES.forEach((n,i)=>{
+    let p;
+    if(i<8){ p=el('button','pad'); p.style.setProperty('--bug',BUGCOL[i]); p.innerHTML=bugSvg(BUGCOL[i],i)+'<span>'+n+'</span>'; }
+    else { p=el('button','pad drum'); const c=DRUMCOL[(i-8)%DRUMCOL.length]; p.style.setProperty('--bug',c); p.innerHTML=drumSvg(c,i)+'<span>'+n+'</span>'; }
     p.addEventListener('pointerdown',e=>{ e.preventDefault(); hitPad(i); });
-    pw.appendChild(p); });
+    (i<8?pw:dw).appendChild(p); });
   drawGrid();
 }
 function sel(q,i){ document.querySelectorAll(q).forEach((b,j)=>b.classList.toggle('sel',i===j)); }
@@ -692,6 +850,10 @@ document.getElementById('keyup').onclick=()=>setKey(st.key+1);
 document.getElementById('keydown').onclick=()=>setKey(st.key-1);
 const chopB=document.getElementById('chop'), reeseB=document.getElementById('reese'), snapB=document.getElementById('snap');
 chopB.classList.toggle('on',st.chop); reeseB.classList.toggle('on',st.reese); snapB.classList.toggle('on',st.snap);
+const varyB=document.getElementById('vary'), circleB=document.getElementById('circle');
+varyB.classList.toggle('on',st.vary); circleB.classList.toggle('on',st.circle);
+varyB.onclick=()=>{ st.vary=!st.vary; varyB.classList.toggle('on',st.vary); saveCfg(); };
+circleB.onclick=()=>{ st.circle=!st.circle; circleB.classList.toggle('on',st.circle); publishRig(); };
 chopB.onclick=()=>{ st.chop=!st.chop; chopB.classList.toggle('on',st.chop); if(!st.chop) sliceMap=[0,1,2,3,4,5,6,7]; saveCfg(); };
 reeseB.onclick=()=>{ st.reese=!st.reese; reeseB.classList.toggle('on',st.reese); publishRig(); };
 snapB.onclick=()=>{ st.snap=!st.snap; snapB.classList.toggle('on',st.snap); saveCfg(); };
