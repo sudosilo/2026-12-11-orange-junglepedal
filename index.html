@@ -342,6 +342,7 @@ function initAudio(){
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate*2, ctx.sampleRate);
   const d = noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
   setVols();
+  renderSamples();
 }
 function wake(){ initAudio(); if(ctx.state!=="running") ctx.resume(); }
 
@@ -413,6 +414,48 @@ const DRUM = {
   surdo(t,v){ vis('kick',t,v); tone(t,'sine',78,48,0.7,1.0*v,percBus,0.2); noise(t,0.06,'lowpass',300,1,0.4*v,percBus); },
   clave(t,v){ tone(t,'sine',2500,null,0.05,0.35*v,percBus); }
 };
+
+/* ---------- pre-rendered drum samples: each hit is 2 audio nodes instead of 5 to 9 ---------- */
+let RENDERING=false, ACTIVE=0;
+const SAMPLES={}, RAW=Object.assign({},DRUM);
+const ONDRUMBUS={kick:1,snare:1,hat:1,ride:1};
+const VISOF={kick:['kick',1],snare:['snare',1],djB:['kick',0.8],surdo:['kick',1]};
+async function renderSamples(){
+  const sr=ctx.sampleRate;
+  for(const k of Object.keys(RAW)){
+    const list=[];
+    for(let n=0;n<(k==='talk'?3:2);n++){
+      const len=Math.ceil(sr*(k==='surdo'||k==='tomLo'||k==='log'?0.9:0.6));
+      let off; try{ off=new (window.OfflineAudioContext||window.webkitOfflineAudioContext)(1,len,sr); }catch(e){ return; }
+      const nb=off.createBuffer(1,noiseBuf.length,sr); nb.getChannelData(0).set(noiseBuf.getChannelData(0));
+      const out=off.createGain(); out.connect(off.destination);
+      const live={ctx,drumBus,percBus,noiseBuf};
+      RENDERING=true; ctx=off; drumBus=out; percBus=out; noiseBuf=nb;
+      try{ RAW[k](0,1); } finally { ctx=live.ctx; drumBus=live.drumBus; percBus=live.percBus; noiseBuf=live.noiseBuf; RENDERING=false; }
+      let buf; try{ buf=await off.startRendering(); }catch(e){ return; }
+      const d=buf.getChannelData(0); let end=d.length-1; while(end>0&&Math.abs(d[end])<0.002) end--;
+      const cut=Math.min(d.length,end+64), tb=ctx.createBuffer(1,cut,sr), td=tb.getChannelData(0);
+      td.set(d.subarray(0,cut)); for(let i=Math.max(0,cut-64);i<cut;i++) td[i]*=(cut-i)/64;
+      list.push(tb);
+    }
+    SAMPLES[k]=list;
+  }
+}
+Object.keys(RAW).forEach(k=>{
+  DRUM[k]=(t,v)=>{
+    const list=SAMPLES[k];
+    if(!list||!list.length||RENDERING) return RAW[k](t,v);
+    if(ACTIVE>40 && v<0.5) return;
+    if(VISOF[k]) vis(VISOF[k][0],t,v*VISOF[k][1]);
+    const src=ctx.createBufferSource(); src.buffer=list[(Math.random()*list.length)|0];
+    if(!ONDRUMBUS[k]) src.playbackRate.value=0.97+Math.random()*0.06;
+    const g=ctx.createGain(); g.gain.value=v;
+    src.connect(g); g.connect(ONDRUMBUS[k]?drumBus:percBus);
+    ACTIVE++; src.onended=()=>{ ACTIVE--; g.disconnect(); };
+    src.start(Math.max(t,ctx.currentTime));
+  };
+});
+setInterval(()=>{ if(ctx&&T.playing&&ctx.state!=="running"&&ctx.state!=="closed") ctx.resume(); },1000);
 
 /* ---------- drum circle layer and variation engine ---------- */
 const CIRCLE = {
@@ -779,7 +822,7 @@ function rainLoop(ts){
 }
 const canopyEl=()=>document.getElementById('canopy');
 function vis(kind,t,v){
-  if(!ctx||v<0.6) return;
+  if(!ctx||RENDERING||v<0.6) return;
   const wait=Math.max(0,(t-ctx.currentTime)*1000);
   setTimeout(()=>{
     if(kind==='kick'){ const c=canopyEl(); c.classList.add('bump'); setTimeout(()=>c.classList.remove('bump'),110); RAIN.boost=Math.max(RAIN.boost,0.6); }
