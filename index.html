@@ -8,7 +8,7 @@
 :root{
   --bg1:#f3fff0; --bg2:#dcf7d3; --ink:#123a1f; --muted:#4f7a5a;
   --neon:#2bff6a; --lime:#b8ff2e; --glow:rgba(43,255,106,.55);
-  --leaf:#1f9d4c; --leafdk:#146b34; --panel:rgba(255,255,255,.72); --line:rgba(31,157,76,.35);
+  --leaf:#1f9d4c; --leafdk:#146b34; --panel:rgba(255,255,255,.82); --line:rgba(31,157,76,.35);
   --flower:#ff4fa3; --gold:#ffd23d;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -25,7 +25,7 @@ h1{font-size:40px;margin:70px 0 0;letter-spacing:4px;font-weight:900;color:#0f8a
   text-shadow:0 0 6px var(--neon),0 0 18px var(--glow),0 0 34px rgba(184,255,46,.45);animation:buzz 6s infinite}
 @keyframes buzz{0%,92%,100%{opacity:1}93%{opacity:.55}94%{opacity:1}96%{opacity:.7}97%{opacity:1}}
 .sub{color:var(--muted);font-size:13px;margin:4px 0 14px}
-.panel{background:var(--panel);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:2px solid var(--line);
+.panel{background:var(--panel);border:2px solid var(--line);
   border-radius:26px 6px 26px 6px;padding:14px;margin-bottom:14px;
   box-shadow:0 0 0 1px rgba(255,255,255,.6) inset,0 0 18px rgba(43,255,106,.22),0 6px 0 rgba(20,107,52,.12)}
 .label{font-size:11px;text-transform:uppercase;letter-spacing:2px;color:var(--leafdk);margin-bottom:10px;font-weight:800}
@@ -313,13 +313,21 @@ function pendingAt(s){ return s.epoch+(s.pending.atBar-s.barOffset)*barMs(s.temp
 function barTime(s,b){ if(s.pending&&b>=s.pending.atBar) return pendingAt(s)+(b-s.pending.atBar)*barMs(s.pending.tempo); return s.epoch+(b-s.barOffset)*barMs(s.tempo); }
 function barAt(s,t){ if(s.pending){ const at=pendingAt(s); if(t>=at) return s.pending.atBar+Math.floor((t-at)/barMs(s.pending.tempo)); } return s.barOffset+Math.floor((t-s.epoch)/barMs(s.tempo)); }
 const partOf = (s,b)=> s.pending&&b>=s.pending.atBar ? s.pending : s;
-const toAudio = t=> ctx.currentTime+(t-now())/1000;
+let AOFF=null, aoffAt=0;
+function syncAudioClock(){
+  if(!ctx) return;
+  const o=ctx.currentTime-now()/1000;
+  if(AOFF===null||Math.abs(o-AOFF)>0.08) AOFF=o;
+  else AOFF=Math.max(o,AOFF-0.0015);
+}
+const toAudio = t=>{ if(AOFF===null) syncAudioClock(); return t/1000+AOFF; };
+setInterval(syncAudioClock,200);
 let T = {playing:false,tempo:st.bpm,epoch:0,barOffset:0,pending:null};
 let wantPlay = false;
 
 function initAudio(){
   if(ctx) return;
-  ctx = new (window.AudioContext||window.webkitAudioContext)();
+  try{ ctx = new (window.AudioContext||window.webkitAudioContext)({latencyHint:'balanced'}); }catch(e){ ctx = new (window.AudioContext||window.webkitAudioContext)(); }
   master = ctx.createGain(); master.gain.value = 0.85;
   shaper = ctx.createWaveShaper(); setCrunch();
   filt = ctx.createBiquadFilter(); filt.type='lowpass'; filt.Q.value=6; setCut();
@@ -463,12 +471,13 @@ function startBass(id,t,deg,key,reese,level){
 }
 
 /* plays one 16th step of a rig (this phone or another jungle pedal in the room) */
-function playRigStep(id, rig, s, at, level, mine){
+function playRigStep(id, rig, s, at, level, mine, late){
   const brk = (BREAKS[rig.brk]||BREAKS[0]).p;
   const src = mine && st.chop ? sliceMap[Math.floor(s/4)]*4+(s%4) : s;
   const vary = mine && st.vary;
   const inFill = vary && VAR.fill && s>=24;
-  if(mine && st.rolling){
+  if(late){ }
+  else if(mine && st.rolling){
     const v = 0.35+(s%16)/16*0.8, half = barMs(st.bpm)/32000;
     DRUM.snare(at,v); DRUM.snare(at+half,v*0.9);
     if(brk.kick && lvl(brk.kick[src])) DRUM.kick(at,lvl(brk.kick[src]));
@@ -498,8 +507,9 @@ function playRigStep(id, rig, s, at, level, mine){
 let schedUntil = 0;
 function scheduler(){
   if(!ctx||!T.playing){ if(schedUntil) stopAllBass(); schedUntil=0; return; }
-  const n=now(), horizon=n+150;
+  const n=now(), horizon=n+320;
   const cursor=Math.max(schedUntil,n);
+  const swingAmt=val('swing')/100*0.33;
   for(let b=barAt(T,cursor); barTime(T,b)<horizon; b++){
     const t0=barTime(T,b), step=barMs(partOf(T,b).tempo)/16;
     const half=((b%2)+2)%2;
@@ -509,12 +519,14 @@ function scheduler(){
       const s=half*16+k;
       if(s===0 && st.chop) reslice();
       if(s===0 && st.vary) revary(Math.floor(b/2));
-      const at=Math.max(ctx.currentTime, toAudio(t + (k%2 ? step*val('swing')/100*0.33 : 0)));
-      playRigStep('me', myRig(), s, at, 1, true);
+      let at=toAudio(t + (k%2 ? step*swingAmt : 0));
+      const late = at < ctx.currentTime-0.03;
+      if(at<ctx.currentTime) at=ctx.currentTime;
+      playRigStep('me', myRig(), s, at, 1, true, late);
       Object.keys(ROOM.rigs).forEach(id=>{
         const r=ROOM.rigs[id];
         if(ROOM.mutes[id]||!r||!r.on) return;
-        playRigStep(id, r, s, at, 0.8, false);
+        playRigStep(id, r, s, at, 0.8, false, late);
       });
     }
   }
@@ -623,7 +635,7 @@ function clockBurst(count){
 function clockPong(m){
   const t3=local(), trip=t3-m.t0;
   if(!(trip>=0)||typeof m.t1!=="number") return;
-  if(trip<CLK.best){ CLK.best=trip; CLK.offset=m.t1+trip/2-t3; }
+  if(trip<CLK.best){ CLK.best=trip; CLK.offset=m.t1+trip/2-t3; AOFF=null; }
 }
 function renderRoom(){
   const p=document.getElementById('pRoom');
@@ -735,15 +747,16 @@ function bugSvg(c,i){
 const RAIN={c:null,x:null,w:0,h:0,drops:[],splash:[],flies:[],boost:0};
 function rainInit(){
   RAIN.c=document.getElementById('rain'); RAIN.x=RAIN.c.getContext('2d');
-  const fit=()=>{ const d=Math.min(2,window.devicePixelRatio||1); RAIN.w=innerWidth; RAIN.h=innerHeight; RAIN.c.width=RAIN.w*d; RAIN.c.height=RAIN.h*d; RAIN.x.setTransform(d,0,0,d,0,0); };
+  const fit=()=>{ const d=1; RAIN.w=innerWidth; RAIN.h=innerHeight; RAIN.c.width=RAIN.w*d; RAIN.c.height=RAIN.h*d; RAIN.x.setTransform(d,0,0,d,0,0); };
   fit(); addEventListener('resize',fit);
-  for(let i=0;i<110;i++) RAIN.drops.push(newDrop(true));
+  for(let i=0;i<(innerWidth<600?55:90);i++) RAIN.drops.push(newDrop(true));
   for(let i=0;i<14;i++) RAIN.flies.push({x:Math.random(),y:0.3+Math.random()*0.65,p:Math.random()*6.28,s:0.2+Math.random()*0.5});
   requestAnimationFrame(rainLoop);
 }
 function newDrop(any){ return {x:Math.random()*RAIN.w, y:any?Math.random()*RAIN.h:-20-Math.random()*80, v:7+Math.random()*7, l:10+Math.random()*16, a:0.25+Math.random()*0.35}; }
 let lastRain=0;
 function rainLoop(ts){
+  if(document.hidden||ts-lastRain<32){ requestAnimationFrame(rainLoop); return; }
   const x=RAIN.x, dt=Math.min(3,(ts-lastRain)/16.7||1); lastRain=ts;
   x.clearRect(0,0,RAIN.w,RAIN.h);
   const boost=RAIN.boost; RAIN.boost*=0.9;
